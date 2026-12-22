@@ -2,7 +2,7 @@
 # This script summarize LD (r) between 
 # COJO variants for loci with secondary pQTLs.
 # Author: Dariush Ghasemi
-# Date: Dec9, 2026
+# Date: Dec 9, 2026
 #=============================#
 
 library(glue)
@@ -17,6 +17,10 @@ path_freez <- "/exchange/healthds/pQTL/results/META_CHRIS_INTERVAL/Locus_breaker
 path_lb_cistrans <- "mapped_LB_gp_ann_va_ann_bl_ann_collapsed_hf_ann.csv"
 path_lb <- glue(path_freez, path_lb_cistrans)
 
+# Figures
+plt_hist_rmax <- "~/output_plot/09-Dec-26_median_ldr_for_cojo_variants_cis_trans.png"
+plt_scat_rmax <- "~/output_plot/22-Dec-26_cojo_ldr.max_vs._zscore_cis_trans.png"
+plt_scat_all  <- "~/output_plot/22-Dec-26_cojo_ldr_vs._zscore_cis_trans.png"
 
 lb_meta <- data.table::fread(path_lb)
 cojo <- data.table::fread(path_cojo)
@@ -95,10 +99,14 @@ summary_ld <- pairwise_ld %>%
     ) %>%
   left_join(
     lb_meta %>%
-      mutate(locus = str_c("chr", chr, "_", start, "_", end)) %>% 
-      select(seqid=phenotype_id, locus, cis_or_trans),
+      mutate(
+        locus = str_c("chr", chr, "_", start, "_", end),
+        z_score = BETA / SE
+        ) %>%
+      select(seqid=phenotype_id, locus, cis_or_trans, z_score),
     join_by(seqid, locus)
-    )
+    ) %>%
+  dplyr::mutate(z_score_abs = abs(z_score))
 
 # median of max. LD (r) for cis/trans
 label_value <- summary_ld |>
@@ -143,9 +151,63 @@ summary_ld %>%
 
 
 
-ggsave("~/output_plot/09-Dec-26_median_ldr_for_cojo_variants_cis_trans.png",
-       width = 8, height = 6, dpi = 200)
+ggsave(plt_hist_rmax, get_last_plot(), width = 8, height = 6, dpi = 200)
 
+
+#----------------------------------#
+#------       LD vs. Z       ------#
+#----------------------------------#
+
+# For facet labels
+quant_order <- function(x){
+  
+  factor(x,
+         levels = c("r_min", "r_max", "r_median", "r_mean"),
+         labels = c("Minimum |r|", "Maximum |r|", "Median |r|", "Average |r|")
+  )}
+
+
+# Scatter: LD vs. Z-Score
+ld_scatter <- summary_ld %>%
+  # select(-n_cojo, -n_pair, -z_score) %>%
+  # pivot_longer(
+  #   cols = c(r_min, r_max, r_median, r_mean),
+  #   values_to = "LD",
+  #   names_to = "quantity"
+  # ) %>%
+  # mutate(quantity2 = quant_order(quantity)) %>%
+  ggplot(aes(r_max, z_score_abs, fill = cis_or_trans)) +
+  geom_point(size = 3, shape = 21, color = "grey40", alpha = .9) +
+  scale_x_continuous(breaks = seq(0, 1, .1)) +
+  scale_fill_manual(values = c("#69b3a2", "#404080")) +
+  #facet_wrap(quantity2 ~ ., scales = "free_y") +
+  labs(
+    x = "Maximum |r| for each pQTL",
+    y = "Absolute Z-Score for index variant",
+    fill = NULL
+  ) +
+  theme_light() +
+  theme(
+    strip.background = element_blank(),
+    strip.text = element_text(color = "grey35", size = 12, face = 2),
+    legend.position = "top",
+    legend.justification = "left",
+    legend.location = "plot",
+    legend.text = element_text(size = 10, face = 3),
+    #legned.margin = margin(t = 1, r = 0, b = 1, l = 0),
+    legend.box.spacing = unit(2, "pt"),
+    legend.key.spacing = unit(0, "mm"),
+    axis.title = element_text(size = 13, face = 1),
+    axis.text = element_text(size = 11, face = 1),
+    axis.ticks.length = unit(3, "mm")
+  )
+
+ggsave(plt_scat_rmax, ld_scatter, width = 8, height = 6, dpi = 200)
+
+
+#----------------------------------#
+#-----      Save Tables       -----#
+#----------------------------------#
 
 write.csv(combined_ld, "09-Dec-26_cojo_ldr_combined.csv", row.names = F)
 write.csv(pairwise_ld, "09-Dec-26_cojo_ldr_combined_tidied.csv", row.names = F)
