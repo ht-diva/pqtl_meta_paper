@@ -9,6 +9,7 @@ library(glue)
 library(tidyr)
 library(stringr)
 library(purrr)
+library(ggcorrplot)
 
 # Read COJO results for pQTL meta-analysis
 path_pipe <- "/scratch/dariush.ghasemi/projects/pqtl_conditional"
@@ -21,6 +22,8 @@ path_lb <- glue(path_freez, path_lb_cistrans)
 plt_hist_rmax <- "~/output_plot/09-Dec-26_median_ldr_for_cojo_variants_cis_trans.png"
 plt_scat_rmax <- "~/output_plot/22-Dec-26_cojo_ldr.max_vs._zscore_cis_trans.png"
 plt_scat_all  <- "~/output_plot/22-Dec-26_cojo_ldr_vs._zscore_cis_trans.png"
+plt_cor <- "~/output_plot/22-Dec-26_cojo_ldr_corplot.png"
+
 
 lb_meta <- data.table::fread(path_lb)
 cojo <- data.table::fread(path_cojo)
@@ -152,6 +155,37 @@ summary_ld %>%
 
 
 ggsave(plt_hist_rmax, get_last_plot(), width = 8, height = 6, dpi = 200)
+
+
+#----------------------------------#
+#----  Pearson's correlation   ----#
+#----------------------------------#
+
+# Pearson's correlation across locus features
+ld_cor <- summary_ld |>
+  select(n_cojo, n_pair, starts_with("r_"), z_score_abs) |>
+  cor() |>
+  ggcorrplot(
+    method = "square",
+    type = "upper",
+    lab = TRUE,
+    lab_size = 3,
+    tl.cex = 10,
+    digits = 2,
+    colors = c("#3B4CC0", "white", "#B40426"),
+    outline.color = "white",
+    ggtheme = ggplot2::theme_minimal()
+  ) +
+  labs(
+    title = "Pearson's correlation across locus features"
+  ) +
+  theme(
+    plot.title = element_text(size = 10, face = 2, hjust = 0.5),
+    panel.background = element_blank()
+  )
+
+ggsave(plt_cor, ld_cor, width = 8, height = 6, dpi = 200)
+
 
 
 #----------------------------------#
